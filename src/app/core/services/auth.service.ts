@@ -1,195 +1,164 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, tap } from 'rxjs';
+import { Observable, catchError, from, map, of, switchMap, throwError } from 'rxjs';
+import { supabase } from '../supabase/supabase.client';
 import {
+  AuthUser,
   LoginRequest,
-  RegisterRequest,
   LoginResponse,
   LogoutResponse,
-  AuthUser,
+  RegisterRequest,
 } from '../interfaces/auth.interface';
 
-@Injectable({
-  providedIn: 'root'
-})
+@Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
-  
-  private readonly apiUrl = 'http://localhost:3000/auth';
-  private readonly tokenKey = 'foundify_access_token';
-  
-  // Signals para estado reactivo
+
   private readonly currentUserSignal = signal<AuthUser | null>(null);
+  private readonly currentTokenSignal = signal<string | null>(null);
   private readonly isLoadingSignal = signal<boolean>(false);
-  
-  // Computed signals
+
   readonly currentUser = this.currentUserSignal.asReadonly();
   readonly isAuthenticated = computed(() => this.currentUserSignal() !== null);
   readonly isLoading = this.isLoadingSignal.asReadonly();
-  
-  constructor() {
-    this.initializeAuth();
-  }
-  
+
   /**
-   * Inicializa la autenticación verificando si hay un token válido
+   * Inicializa la sesión desde Supabase y registra el listener de auth state.
+   * Llamado desde APP_INITIALIZER para que getSession() resuelva antes de
+   * que el router evalúe cualquier guard.
    */
-  private initializeAuth(): void {
-    const token = this.getToken();
-    console.log('🔐 AuthService.initializeAuth - Token existe:', !!token);
-    if (token) {
-      // Decodificar el JWT para obtener los datos del usuario
-      const user = this.decodeToken(token);
-      console.log('🔐 AuthService.initializeAuth - Usuario decodificado:', user);
-      if (user) {
-        this.currentUserSignal.set(user);
-        console.log('✅ Usuario autenticado:', user.email);
-      } else {
-        this.clearAuth();
-        console.log('❌ No se pudo decodificar el token, limpiando auth');
-      }
+  async initialize(): Promise<void> {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session) {
+      this.currentUserSignal.set({ id: session.user.id, email: session.user.email! });
+      this.currentTokenSignal.set(session.access_token);
     }
+
+    supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) {
+        this.currentUserSignal.set({ id: session.user.id, email: session.user.email! });
+        this.currentTokenSignal.set(session.access_token);
+      } else {
+        this.currentUserSignal.set(null);
+        this.currentTokenSignal.set(null);
+      }
+    });
   }
-  
-  /**
-   * Login de usuario
-   */
+
   login(credentials: LoginRequest): Observable<LoginResponse> {
     this.isLoadingSignal.set(true);
-    
-    return this.http.post<LoginResponse>(`${this.apiUrl}/login`, credentials).pipe(
-      tap({
-        next: (response) => {
-          console.log('🔐 AuthService.login - Response recibida:', response);
-          this.setToken(response.accessToken);
-          const user = this.decodeToken(response.accessToken);
-          console.log('🔐 AuthService.login - Usuario decodificado:', user);
-          this.currentUserSignal.set(user);
-          this.isLoadingSignal.set(false);
-          console.log('✅ Login exitoso');
-        },
-        error: (err) => {
-          console.error('❌ Error en login:', err);
-          this.isLoadingSignal.set(false);
-        }
+    return from(
+      supabase.auth.signInWithPassword({
+        email: credentials.email,
+        password: credentials.password,
+      })
+    ).pipe(
+      map(({ data, error }) => {
+        this.isLoadingSignal.set(false);
+        if (error) throw error;
+        return { accessToken: data.session!.access_token };
+      }),
+      catchError((err) => {
+        this.isLoadingSignal.set(false);
+        return throwError(() => err);
       })
     );
   }
 
-  /**
-   * Registro de usuario
-   */
   register(payload: RegisterRequest): Observable<LoginResponse> {
     this.isLoadingSignal.set(true);
-
-    const formData = new FormData();
-    formData.append('email', payload.email);
-    formData.append('password', payload.password);
-    formData.append('firstName', payload.firstName);
-    formData.append('firstLastName', payload.firstLastName);
-    formData.append('secondLastName', payload.secondLastName);
-    formData.append('gender', payload.gender);
-
-    if (payload.secondName) {
-      formData.append('secondName', payload.secondName);
-    }
-
-    if (payload.profilePhotoFile) {
-      formData.append('profilePhoto', payload.profilePhotoFile);
-    }
-
-    return this.http.post<LoginResponse>(`${this.apiUrl}/register`, formData).pipe(
-      tap({
-        next: (response) => {
-          this.setToken(response.accessToken);
-          this.currentUserSignal.set(this.decodeToken(response.accessToken));
-          this.isLoadingSignal.set(false);
+    return from(
+      supabase.auth.signUp({
+        email: payload.email,
+        password: payload.password,
+        options: {
+          data: {
+            firstName:      payload.firstName,
+            secondName:     payload.secondName ?? null,
+            firstLastName:  payload.firstLastName,
+            secondLastName: payload.secondLastName,
+            gender:         payload.gender,
+          },
         },
-        error: () => {
-          this.isLoadingSignal.set(false);
+      })
+    ).pipe(
+      switchMap(({ data, error }) => {
+        if (error) throw error;
+        // Actualizar señales de inmediato cuando hay sesión (confirmación desactivada)
+        if (data.session) {
+          this.currentUserSignal.set({ id: data.session.user.id, email: data.session.user.email! });
+          this.currentTokenSignal.set(data.session.access_token);
         }
+        const userId      = data.user!.id;
+        const accessToken = data.session?.access_token ?? '';
+
+        if (!payload.profilePhotoFile) {
+          this.isLoadingSignal.set(false);
+          return of({ accessToken });
+        }
+
+        // Subir foto de perfil a Supabase Storage y actualizar profiles
+        return from(this.uploadAndLinkAvatar(userId, payload.profilePhotoFile)).pipe(
+          map(() => {
+            this.isLoadingSignal.set(false);
+            return { accessToken };
+          }),
+          catchError(() => {
+            // Si falla la subida, el registro sigue siendo válido sin foto
+            this.isLoadingSignal.set(false);
+            return of({ accessToken });
+          })
+        );
+      }),
+      catchError((err) => {
+        this.isLoadingSignal.set(false);
+        return throwError(() => err);
       })
     );
   }
-  
-  /**
-   * Logout de usuario
-   */
+
+  /** Sube un archivo al bucket `avatars` y guarda la URL pública en el perfil. */
+  private async uploadAndLinkAvatar(userId: string, file: File): Promise<void> {
+    const ext  = file.name.split('.').pop() ?? 'jpg';
+    const path = `${userId}/avatar.${ext}`;
+
+    const { error } = await supabase.storage
+      .from('avatars')
+      .upload(path, file, { upsert: true });
+
+    if (error) throw error;
+
+    const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(path);
+
+    await supabase.from('profiles').update({ photo_url: publicUrl }).eq('id', userId);
+  }
+
   logout(): Observable<LogoutResponse> {
     this.isLoadingSignal.set(true);
-    
-    return this.http.post<LogoutResponse>(`${this.apiUrl}/logout`, {}).pipe(
-      tap({
-        next: () => {
-          this.clearAuth();
-          this.isLoadingSignal.set(false);
-          this.router.navigate(['/login']);
-        },
-        error: () => {
-          // Incluso si falla el logout en el servidor, limpiamos localmente
-          this.clearAuth();
-          this.isLoadingSignal.set(false);
-          this.router.navigate(['/login']);
-        }
+    return from(supabase.auth.signOut()).pipe(
+      map(({ error }) => {
+        this.isLoadingSignal.set(false);
+        if (error) throw error;
+        this.router.navigate(['/login']);
+        return { message: 'Logout successful' };
+      }),
+      catchError((err) => {
+        this.isLoadingSignal.set(false);
+        this.router.navigate(['/login']);
+        return throwError(() => err);
       })
     );
   }
-  
-  /**
-   * Obtiene el token del localStorage
-   */
+
+  /** Devuelve el JWT de Supabase para el interceptor HTTP. */
   getToken(): string | null {
-    return localStorage.getItem(this.tokenKey);
-  }
-  
-  /**
-   * Guarda el token en localStorage
-   */
-  private setToken(token: string): void {
-    localStorage.setItem(this.tokenKey, token);
-  }
-  
-  /**
-   * Limpia la autenticación
-   */
-  private clearAuth(): void {
-    localStorage.removeItem(this.tokenKey);
-    this.currentUserSignal.set(null);
+    return this.currentTokenSignal();
   }
 
   handleUnauthorized(): void {
-    this.clearAuth();
+    supabase.auth.signOut();
+    this.currentUserSignal.set(null);
+    this.currentTokenSignal.set(null);
     this.router.navigate(['/login']);
-  }
-  
-  /**
-   * Decodifica el JWT para obtener los datos del usuario
-   */
-  private decodeToken(token: string): AuthUser | null {
-    try {
-      const base64Payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-      const payload = JSON.parse(atob(base64Payload));
-
-      if (!payload?.sub || !payload?.email) {
-        return null;
-      }
-
-      if (payload.exp) {
-        const nowInSeconds = Math.floor(Date.now() / 1000);
-        if (payload.exp <= nowInSeconds) {
-          return null;
-        }
-      }
-
-      return {
-        id: payload.sub,
-        email: payload.email
-      };
-    } catch (error) {
-      console.error('Error al decodificar el token:', error);
-      return null;
-    }
   }
 }

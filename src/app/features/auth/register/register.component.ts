@@ -346,16 +346,26 @@ export class RegisterComponent {
     };
 
     this.authService.register(payload).subscribe({
-      next: () => {
-        this.router.navigate(['/']);
+      next: (response) => {
+        if (response.accessToken) {
+          // Confirmación de email desactivada: ir directo a items
+          this.router.navigate(['/items']);
+        } else {
+          // Confirmación de email activa: mostrar aviso en login
+          this.router.navigate(['/login'], {
+            queryParams: { registered: 'confirm-email' }
+          });
+        }
       },
       error: (error) => {
-        console.error('Error en registro:', error);
-        this.errorMessage.set(
-          error.status === 409
-            ? 'Este email ya está registrado'
-            : 'Error al registrarte. Intenta de nuevo.'
-        );
+        const msg: string = (error?.message ?? '').toLowerCase();
+        if (msg.includes('already registered') || msg.includes('already been registered')) {
+          this.errorMessage.set('Este email ya está registrado');
+        } else if (msg.includes('password') && msg.includes('weak')) {
+          this.errorMessage.set('La contraseña es demasiado débil. Usa al menos 8 caracteres con letras y números.');
+        } else {
+          this.errorMessage.set('Error al registrarte. Intenta de nuevo.');
+        }
       }
     });
   }

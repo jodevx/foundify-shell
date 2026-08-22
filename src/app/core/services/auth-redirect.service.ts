@@ -1,4 +1,4 @@
-import { Injectable, inject, effect } from '@angular/core';
+import { Injector, Injectable, inject, effect, runInInjectionContext } from '@angular/core';
 import { Router, NavigationEnd } from '@angular/router';
 import { AuthService } from './auth.service';
 import { filter } from 'rxjs';
@@ -11,6 +11,7 @@ import { filter } from 'rxjs';
 export class AuthRedirectService {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
+  private readonly injector = inject(Injector);
 
   private readonly publicRoutes = ['/login', '/register', '/items'];
 
@@ -34,13 +35,14 @@ export class AuthRedirectService {
           }
         });
 
-      // Efecto: si se desloguea, redirige a login
-      effect(() => {
-        const isAuth = this.authService.isAuthenticated();
-        if (!isAuth && !['/login', '/register', '/items'].some(r => this.router.url.startsWith(r))) {
-          console.log('❌ Sesión expirada, redirigiendo a /login');
-          this.router.navigate(['/login']);
-        }
+      // Efecto: si se desloguea, redirige a login (runInInjectionContext requerido fuera del constructor)
+      runInInjectionContext(this.injector, () => {
+        effect(() => {
+          const isAuth = this.authService.isAuthenticated();
+          if (!isAuth && !['/login', '/register', '/items'].some(r => this.router.url.startsWith(r))) {
+            this.router.navigate(['/login']);
+          }
+        });
       });
 
       resolve();

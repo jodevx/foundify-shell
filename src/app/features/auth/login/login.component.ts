@@ -17,6 +17,11 @@ import { AuthService } from '../../../core/services/auth.service';
         </div>
         
         <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form">
+          @if (infoMessage()) {
+            <div class="info-message">
+              {{ infoMessage() }}
+            </div>
+          }
           @if (errorMessage()) {
             <div class="error-message">
               {{ errorMessage() }}
@@ -66,7 +71,7 @@ import { AuthService } from '../../../core/services/auth.service';
         </form>
         
         <div class="demo-credentials">
-          <p><strong>Demo:</strong> admin@foundify.com / Admin123!</p>
+          <p><strong>Demo:</strong> jhoamen93@hotmail.com / 12345678</p>
           <p class="register-cta">
             ¿No tienes cuenta?
             <a (click)="goToRegister()">Regístrate</a>
@@ -150,6 +155,15 @@ import { AuthService } from '../../../core/services/auth.service';
         color: #f44336;
         font-size: 0.8rem;
       }
+    }
+    
+    .info-message {
+      background: #e8f5e9;
+      color: #2e7d32;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      border-left: 4px solid #43a047;
     }
     
     .error-message {
@@ -240,6 +254,14 @@ export class LoginComponent {
   readonly authService = inject(AuthService);
   
   readonly errorMessage = signal<string>('');
+  readonly infoMessage = signal<string>('');
+
+  constructor() {
+    const registered = this.route.snapshot.queryParams['registered'];
+    if (registered === 'confirm-email') {
+      this.infoMessage.set('✅ Cuenta creada. Revisa tu bandeja de entrada y confirma tu email para iniciar sesión.');
+    }
+  }
   
   readonly loginForm = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -256,18 +278,19 @@ export class LoginComponent {
     
     this.authService.login(credentials).subscribe({
       next: () => {
-        // Obtener la URL de retorno o ir al home
         const returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/';
         this.router.navigate([returnUrl]);
       },
       error: (error) => {
-        console.error('Error en login:', error);
-        this.errorMessage.set(
-          error.status === 401
-            ? 'Credenciales incorrectas'
-            : 'Error al iniciar sesión. Intenta de nuevo.'
-        );
-      }
+        const msg: string = (error?.message ?? '').toLowerCase();
+        if (msg.includes('email not confirmed')) {
+          this.errorMessage.set('Debes confirmar tu email antes de iniciar sesión. Revisa tu bandeja de entrada.');
+        } else if (error?.status === 400 || error?.status === 401 || msg.includes('invalid login') || msg.includes('invalid credentials')) {
+          this.errorMessage.set('Email o contraseña incorrectos');
+        } else {
+          this.errorMessage.set('Error al iniciar sesión. Intenta de nuevo.');
+        }
+      },
     });
   }
 

@@ -4,30 +4,20 @@ import { catchError, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 
 /**
- * Interceptor funcional para agregar el JWT a las peticiones
+ * Agrega el JWT de Supabase como Bearer token a todas las peticiones HTTP.
+ * Auth ya no pasa por HttpClient — no hay rutas que excluir.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const token = authService.getToken();
-  
-  // Si hay token y la petición no es a /auth/login, agregarlo
-  if (token && !req.url.includes('/auth/login')) {
-    const clonedRequest = req.clone({
-      headers: req.headers.set('Authorization', `Bearer ${token}`)
-    });
-    return next(clonedRequest).pipe(
-      catchError((error) => {
-        if (error?.status === 401 && !req.url.includes('/auth/login')) {
-          authService.handleUnauthorized();
-        }
-        return throwError(() => error);
-      })
-    );
-  }
-  
-  return next(req).pipe(
+
+  const outgoing = token
+    ? req.clone({ headers: req.headers.set('Authorization', `Bearer ${token}`) })
+    : req;
+
+  return next(outgoing).pipe(
     catchError((error) => {
-      if (error?.status === 401 && !req.url.includes('/auth/login')) {
+      if (error?.status === 401) {
         authService.handleUnauthorized();
       }
       return throwError(() => error);

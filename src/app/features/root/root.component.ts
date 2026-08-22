@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, effect } from '@angular/core';
+import { Component, inject, effect } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 
@@ -30,27 +30,20 @@ import { AuthService } from '../../core/services/auth.service';
     @keyframes spin { to { transform: rotate(360deg); } }
   `]
 })
-export class RootComponent implements OnInit {
+export class RootComponent {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
 
-  ngOnInit() {
-    // Efecto reactivo: cuando cambia isAuthenticated, redirige
-    effect(() => {
-      const isAuth = this.authService.isAuthenticated();
-      console.log('🔐 RootComponent effect - Autenticado:', isAuth);
-      
-      // Usar Promise para ejecutar en el siguiente tick
-      Promise.resolve().then(() => {
-        if (isAuth) {
-          console.log('✅ Usuario autenticado, redirigiendo a /items');
-          this.router.navigate(['/items'], { replaceUrl: true });
-        } else {
-          console.log('❌ Usuario no autenticado, redirigiendo a /login');
-          this.router.navigate(['/login'], { replaceUrl: true });
-        }
-      });
+  // Field initializer → injection context garantizado
+  private readonly _redirect = effect(() => {
+    const isAuth = this.authService.isAuthenticated();
+    Promise.resolve().then(() => {
+      if (isAuth) {
+        this.router.navigate(['/items'], { replaceUrl: true });
+      } else {
+        this.router.navigate(['/login'], { replaceUrl: true });
+      }
     });
-  }
+  });
 }
 
