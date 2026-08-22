@@ -1,0 +1,58 @@
+name: Docs sync check
+
+# Falla el PR si se toca código de negocio/arquitectura sin actualizar el doc correspondiente.
+# No revisa contenido, solo que el archivo de doc haya sido modificado en el mismo PR.
+
+on:
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  check-docs-updated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Comparar archivos modificados contra la base del PR
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git fetch origin "${{ github.base_ref }}" --depth=1
+          CHANGED_FILES=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+
+          echo "Archivos modificados en este PR:"
+          echo "$CHANGED_FILES"
+
+          # Rutas cuyo cambio implica reglas de negocio (estados, permisos, claims, auth).
+          BUSINESS_PATTERN='src/app/core/interfaces/item\.interface\.ts|src/app/features/items/item-detail/item-detail\.component\.ts|src/app/core/services/(items|claims|auth)\.service\.ts|src/app/core/guards/'
+
+          # Rutas cuyo cambio implica arquitectura (estructura, config, stack).
+          ARCH_PATTERN='src/app/core/|src/app/app\.config\.ts|src/app/app\.routes\.ts|angular\.json|package\.json'
+
+          FAILED=0
+
+          if echo "$CHANGED_FILES" | grep -qE "$BUSINESS_PATTERN"; then
+            if ! echo "$CHANGED_FILES" | grep -qE 'docs/business-rules\.md'; then
+              echo "::error::Se modificó código que afecta reglas de negocio (estados, claims, permisos) pero no se actualizó docs/business-rules.md."
+              FAILED=1
+            fi
+          fi
+
+          if echo "$CHANGED_FILES" | grep -qE "$ARCH_PATTERN"; then
+            if ! echo "$CHANGED_FILES" | grep -qE 'docs/architecture-frontend\.md'; then
+              echo "::error::Se modificó código de arquitectura (core/, config, stack) pero no se actualizó docs/architecture-frontend.md."
+              FAILED=1
+            fi
+          fi
+
+          if [ "$FAILED" -eq 1 ]; then
+            echo ""
+            echo "Si el cambio realmente no afecta esas reglas/arquitectura, aclara en la descripción del PR"
+            echo "por qué no aplica y un mantenedor puede aprobar el check manualmente (workflow_dispatch / override)."
+            exit 1
+          fi
+
+          echo "OK: no se detectó código de negocio/arquitectura sin su doc correspondiente."
