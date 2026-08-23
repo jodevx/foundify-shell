@@ -9,6 +9,11 @@ export const routes: Routes = [
     title: 'Foundify'
   },
   {
+    path: 'home',
+    loadComponent: () => import('./features/home/home.component').then(m => m.HomeComponent),
+    title: 'Inicio - Foundify'
+  },
+  {
     path: 'login',
     loadComponent: () => import('./features/auth/login/login.component').then(m => m.LoginComponent),
     canActivate: [noAuthGuard],

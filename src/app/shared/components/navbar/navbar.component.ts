@@ -20,10 +20,10 @@ import { ClaimsService } from '../../../core/services/claims.service';
         
         @if (authService.isAuthenticated()) {
           <div class="nav-menu">
-            <div class="nav-links">
-              <a routerLink="/" class="nav-link">Inicio</a>
-              <a routerLink="/items" class="nav-link">Publicaciones</a>
-              <a routerLink="/inbox" class="nav-link">
+              <div class="nav-links">
+                <a routerLink="/home" class="nav-link">Inicio</a>
+                <a routerLink="/items" class="nav-link">Publicaciones</a>
+                <a routerLink="/inbox" class="nav-link">
                 Bandeja@if (inboxCount() > 0) { ({{ inboxCount() }}) }
               </a>
             </div>

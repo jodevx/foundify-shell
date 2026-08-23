@@ -34,6 +34,15 @@ export class ItemsService {
       .order('created_at', { ascending: false })
       .range(rangeFrom, rangeTo);
 
+    // Filtrar solo mis publicaciones cuando se solicite
+    if (filters.onlyMine) {
+      if (!uid) {
+        // Usuario no autenticado → devolver paginado vacío
+        return of({ data: [], total: 0, page, limit, totalPages: 0 });
+      }
+      q = q.eq('user_id', uid);
+    }
+
     if (filters.type)     q = q.eq('type', filters.type);
     if (filters.status)   q = q.eq('status', filters.status);
     if (filters.search)   q = q.ilike('title', `%${filters.search}%`);

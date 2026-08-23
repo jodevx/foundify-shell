@@ -31,6 +31,7 @@ import { Item, ItemType, ItemFilters } from '../../../core/interfaces/item.inter
         <div class="filters">
           <div class="filter-tabs">
             <button [class.active]="filters().type === undefined" (click)="setType(undefined)">Todos</button>
+            <button [class.active]="filters().onlyMine === true" (click)="setOnlyMine(true)">Mis publicaciones</button>
             <button [class.active]="filters().type === 'lost_item'" (click)="setType('lost_item')">🔍 Lo perdí</button>
             <button [class.active]="filters().type === 'found_item'" (click)="setType('found_item')">✨ Quiero devolverlo</button>
           </div>
@@ -309,6 +310,17 @@ export class ItemsListComponent implements OnInit {
 
   onCategoryChange() {
     this.filters.update(f => ({ ...f, category: this.selectedCategory || undefined, page: 1 }));
+    this.loadItems();
+  }
+
+  setOnlyMine(onlyMine: boolean) {
+    if (onlyMine && !this.authService.isAuthenticated()) {
+      this.router.navigate(['/login']);
+      return;
+    }
+    this.filters.update(f => ({ ...f, onlyMine: onlyMine ? true : undefined, page: 1 }));
+    // If enabling onlyMine, clear other type filters to avoid confusion
+    if (onlyMine) this.filters.update(f => ({ ...f, type: undefined }));
     this.loadItems();
   }
 

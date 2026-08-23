@@ -74,6 +74,7 @@ export interface ItemFilters {
   search?: string;
   page?: number;
   limit?: number;
+  onlyMine?: boolean;
 }
 
 export interface CreateItemRequest {
