@@ -1,0 +1,53 @@
+<app-navbar></app-navbar>
+<div class="home-container">
+  <div class="home-content">
+    <div class="welcome-section">
+      <h1>🎉 Bienvenido a Foundify</h1>
+      @if (authService.currentUser(); as user) {
+        <p class="user-greeting">
+          Hola, <strong>{{ user.email }}</strong>
+        </p>
+      }
+    </div>
+    
+    <div class="info-cards">
+      <div class="info-card">
+        <div class="card-icon">🔍</div>
+        <h3>Objetos Perdidos</h3>
+        <p>Publica objetos que has perdido y encuentra ayuda de la comunidad</p>
+        <span class="coming-soon">Próximamente</span>
+      </div>
+      
+      <div class="info-card">
+        <div class="card-icon">✨</div>
+        <h3>Objetos Encontrados</h3>
+        <p>Reporta objetos que has encontrado y ayuda a otros</p>
+        <span class="coming-soon">Próximamente</span>
+      </div>
+      
+      <div class="info-card">
+        <div class="card-icon">📋</div>
+        <h3>Mis Publicaciones</h3>
+        <p>Administra todos tus reportes en un solo lugar</p>
+        <span class="coming-soon">Próximamente</span>
+      </div>
+      
+      <div class="info-card">
+        <div class="card-icon">👤</div>
+        <h3>Mi Perfil</h3>
+        <p>Gestiona tu información personal y preferencias</p>
+        <span class="coming-soon">Próximamente</span>
+      </div>
+    </div>
+    
+    <div class="architecture-info">
+      <h2>🏗️ Arquitectura del Proyecto</h2>
+      <ul>
+        <li><strong>Shell:</strong> Angular 20 con Standalone Components</li>
+        <li><strong>Microfrontends:</strong> Stencil Web Components (Próximamente)</li>
+        <li><strong>Backend:</strong> NestJS + PostgreSQL + Prisma</li>
+        <li><strong>Auth:</strong> JWT con Passport</li>
+      </ul>
+    </div>
+  </div>
+</div>

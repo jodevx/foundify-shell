@@ -1,0 +1,54 @@
+.form-container {
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 32px 20px;
+}
+.form-card {
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+  padding: 32px;
+}
+.form-header { display: flex; align-items: center; gap: 16px; margin-bottom: 28px; }
+.form-header h2 { margin: 0; color: #1a1a2e; }
+.btn-back {
+  background: none;
+  border: none;
+  color: #6c63ff;
+  cursor: pointer;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+.btn-back:hover { text-decoration: underline; }
+
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px; }
+.field label { font-weight: 600; color: #333; font-size: 0.9rem; }
+.field input, .field textarea, .field select {
+  padding: 10px 14px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  transition: border-color 0.2s;
+  font-family: inherit;
+}
+.field input:focus, .field textarea:focus, .field select:focus {
+  outline: none;
+  border-color: #6c63ff;
+}
+
+.type-selector { display: flex; gap: 12px; }
+.type-option {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  border: 2px solid #e0e0e0;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+.type-option input { display: none; }
+.type-option.selected { border-color: #6c63ff; background: #f0eeff; color: #6c63ff; }

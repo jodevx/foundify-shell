@@ -10,25 +10,8 @@ import { AuthService } from '../../core/services/auth.service';
 @Component({
   selector: 'app-root',
   standalone: true,
-  template: `<div class="loading"><div class="spinner"></div></div>`,
-  styles: [`
-    .loading {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    }
-    .spinner {
-      width: 48px;
-      height: 48px;
-      border: 4px solid rgba(255, 255, 255, 0.3);
-      border-top-color: white;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-  `]
+  templateUrl: './root.component.html',
+  styleUrls: ['./root.component.scss']
 })
 export class RootComponent {
   private readonly router = inject(Router);

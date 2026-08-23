@@ -14,291 +14,34 @@ const INITIAL_STATUS_BY_TYPE: Record<string, string> = {
   found_item: 'reportado_encontrado',
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  reportado_perdido: '🔍 En búsqueda',
-  en_validacion: 'En validación',
-  recuperado: '✅ Recuperado',
-  cerrado_sin_recuperar: 'Cerrado sin recuperar',
-  reportado_encontrado: '📦 Reportado encontrado',
-  devuelto_propietario: '✅ Devuelto al propietario',
-  entregado_autoridad: 'Entregado a autoridad',
-  cerrado_sin_reclamo: 'Cerrado sin reclamo',
-};
-
 const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   reportado_perdido: ['recuperado', 'cerrado_sin_recuperar'],
   recuperado: ['reportado_perdido'],
   cerrado_sin_recuperar: ['reportado_perdido'],
-  en_validacion: [],
-  reportado_encontrado: [
-    'devuelto_propietario',
-    'entregado_autoridad',
-    'cerrado_sin_reclamo',
-  ],
+
+  reportado_encontrado: ['devuelto_propietario', 'entregado_autoridad', 'cerrado_sin_reclamo'],
   devuelto_propietario: ['reportado_encontrado'],
   entregado_autoridad: ['reportado_encontrado'],
   cerrado_sin_reclamo: ['reportado_encontrado'],
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  reportado_perdido: '🔍 En búsqueda',
+  reportado_encontrado: '📦 Reportado encontrado',
+  en_validacion: 'En validación',
+  recuperado: '✅ Recuperado',
+  cerrado_sin_recuperar: 'Cerrado sin recuperar',
+  devuelto_propietario: '✅ Devuelto al propietario',
+  entregado_autoridad: 'Entregado a autoridad',
+  cerrado_sin_reclamo: 'Cerrado sin reclamo',
 };
 
 @Component({
   selector: 'app-item-detail',
   standalone: true,
   imports: [CommonModule, RouterModule, FormsModule, NavbarComponent],
-  template: `
-    <app-navbar></app-navbar>
-    <div class="detail-container">
-      @if (loading()) {
-        <div class="loading"><div class="spinner"></div></div>
-      } @else if (!item()) {
-        <div class="not-found">
-          <p>Publicación no encontrada.</p>
-          <button class="btn-secondary" (click)="router.navigate(['/items'])">Volver al listado</button>
-        </div>
-      } @else {
-        <div class="detail-layout">
-          <!-- Panel principal -->
-          <div class="main-panel">
-            <div class="back-row">
-              <button class="btn-back" (click)="router.navigate(['/items'])">← Volver</button>
-              @if (item()!.isOwner) {
-                <div class="owner-actions">
-                  @if (canEditItem()) {
-                    <button class="btn-outline" (click)="router.navigate(['/items', item()!.id, 'edit'])">Editar</button>
-                  }
-                  <button class="btn-danger-outline" (click)="deleteItem()">Eliminar</button>
-                </div>
-              }
-            </div>
-
-            <!-- Badges -->
-            <div class="badges" [class.single-badge]="!shouldShowStatusBadge()">
-              <span class="badge" [class]="'badge-' + item()!.type.replace('_', '-')">
-                {{ item()!.type === 'lost_item' ? '🔍 Lo perdí' : '✨ Quiero devolverlo' }}
-              </span>
-              @if (shouldShowStatusBadge()) {
-                <span class="badge badge-status">{{ formatStatus(item()!.status) }}</span>
-              }
-            </div>
-
-            <h1 class="item-title">{{ item()!.title }}</h1>
-            @if (item()!.photoUrl) {
-              <img class="item-photo" [src]="item()!.photoUrl!" alt="Imagen del objeto" />
-            }
-            <p class="item-desc">{{ item()!.description }}</p>
-
-            <!-- Detalles -->
-            <div class="details-grid">
-              @if (item()!.category) {
-                <div class="detail-item">
-                  <span class="detail-label">Categoría</span>
-                  <span>{{ item()!.category!.icon }} {{ item()!.category!.name }}</span>
-                </div>
-              }
-              <div class="detail-item">
-                <span class="detail-label">Ubicación</span>
-                <span>📍 {{ item()!.location }}</span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">Fecha</span>
-                <span>📅 {{ item()!.eventDate | date:'dd/MM/yyyy' }}</span>
-              </div>
-              @if (!item()!.isOwner) {
-                <div class="detail-item">
-                  <span class="detail-label">Publicado por</span>
-                  <span>👤 {{ item()!.user?.name ?? 'Usuario' }}</span>
-                </div>
-              }
-              @if (item()!.color) {
-                <div class="detail-item">
-                  <span class="detail-label">Color</span>
-                  <span>{{ item()!.color }}</span>
-                </div>
-              }
-              @if (item()!.brand) {
-                <div class="detail-item">
-                  <span class="detail-label">Marca</span>
-                  <span>{{ item()!.brand }}</span>
-                </div>
-              }
-              @if (item()!.material) {
-                <div class="detail-item">
-                  <span class="detail-label">Material</span>
-                  <span>{{ item()!.material }}</span>
-                </div>
-              }
-            </div>
-
-            <!-- Cambiar status (solo dueño) -->
-            @if (item()!.isOwner && allowedTransitions().length > 0) {
-              <div class="status-section">
-                <h3>Cambiar estado</h3>
-                <div class="status-actions">
-                  @for (status of allowedTransitions(); track status) {
-                    <button class="btn-status" (click)="changeStatus(status)">
-                      → {{ formatTransitionLabel(status) }}
-                    </button>
-                  }
-                </div>
-              </div>
-            }
-
-            <!-- Botón reclamo (no dueño, estado claimable) -->
-            @if (!item()!.isOwner && authService.isAuthenticated() && isClaimable()) {
-              <div class="claim-section">
-                @if (!showClaimForm()) {
-                  <button class="btn-claim" (click)="showClaimForm.set(true)">
-                    {{ claimPrimaryActionLabel() }}
-                  </button>
-                } @else {
-                  <div class="claim-form">
-                    <h3>{{ claimFormTitle() }}</h3>
-                    <p class="claim-hint">{{ claimHintText() }}</p>
-                    <textarea
-                      [(ngModel)]="claimMessage"
-                      [placeholder]="claimPlaceholderText()"
-                      rows="4"
-                    ></textarea>
-                    @if (claimError()) {
-                      <div class="error-banner">{{ claimError() }}</div>
-                    }
-                    <div class="claim-actions">
-                      <button class="btn-secondary" (click)="showClaimForm.set(false)">Cancelar</button>
-                      <button class="btn-claim" (click)="submitClaim()" [disabled]="submittingClaim()">
-                        {{ submittingClaim() ? 'Enviando...' : claimSubmitLabel() }}
-                      </button>
-                    </div>
-                  </div>
-                }
-              </div>
-            }
-
-            @if (!authService.isAuthenticated() && isClaimable()) {
-              <div class="claim-section">
-                <p>{{ claimLoginPromptPrefix() }} <a (click)="router.navigate(['/login'])">Inicia sesión</a> para enviar tu mensaje.</p>
-              </div>
-            }
-          </div>
-
-        </div>
-      }
-    </div>
-  `,
-  styles: [`
-    .detail-container { max-width: 1100px; margin: 0 auto; padding: 32px 20px; }
-    .loading { display: flex; justify-content: center; padding: 80px 0; }
-    .not-found { text-align: center; padding: 80px 0; color: #666; }
-    .spinner {
-      width: 40px; height: 40px;
-      border: 4px solid #f0f0f0;
-      border-top-color: #6c63ff;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-    .spinner.small { width: 24px; height: 24px; border-width: 3px; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    .detail-layout { display: grid; grid-template-columns: 1fr; gap: 24px; align-items: start; }
-    .main-panel {
-      background: white;
-      border-radius: 16px;
-      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
-      padding: 28px;
-    }
-
-    .back-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-    .btn-back { background: none; border: none; color: #6c63ff; cursor: pointer; font-size: 0.95rem; }
-    .owner-actions { display: flex; gap: 8px; }
-
-    .badges { display: flex; gap: 8px; margin-bottom: 16px; }
-    .badges.single-badge { gap: 0; }
-    .badge { padding: 4px 12px; border-radius: 12px; font-size: 0.82rem; font-weight: 600; }
-    .badge-lost-item { background: #fff3cd; color: #856404; }
-    .badge-found-item { background: #d1e7dd; color: #0f5132; }
-    .badge-status { background: #f0f0f0; color: #555; }
-
-    .item-title { font-size: 1.7rem; color: #1a1a2e; margin: 0 0 12px; }
-    .item-photo {
-      width: 100%;
-      max-height: 380px;
-      object-fit: cover;
-      border-radius: 12px;
-      margin: 6px 0 16px;
-      border: 1px solid #eee;
-    }
-    .item-desc { color: #555; line-height: 1.6; margin-bottom: 24px; }
-
-    .details-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px; }
-    .detail-item { display: flex; flex-direction: column; gap: 2px; }
-    .detail-label { font-size: 0.78rem; color: #999; text-transform: uppercase; letter-spacing: 0.05em; }
-
-    .status-section { border-top: 1px solid #f0f0f0; padding-top: 20px; margin-top: 20px; }
-    .status-section h3 { font-size: 0.95rem; color: #666; margin: 0 0 12px; }
-    .status-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    .btn-status {
-      padding: 8px 14px;
-      border: 1px solid #6c63ff;
-      border-radius: 8px;
-      background: white;
-      color: #6c63ff;
-      cursor: pointer;
-      font-size: 0.88rem;
-    }
-    .btn-status:hover { background: #f0eeff; }
-
-    .claim-section { border-top: 1px solid #f0f0f0; padding-top: 20px; margin-top: 20px; }
-    .claim-section p { color: #555; }
-    .claim-section a { color: #6c63ff; cursor: pointer; text-decoration: underline; }
-    .btn-claim {
-      width: 100%;
-      padding: 14px;
-      background: #6c63ff;
-      color: white;
-      border: none;
-      border-radius: 10px;
-      font-size: 1rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .btn-claim:disabled { opacity: 0.6; cursor: default; }
-    .claim-form { display: flex; flex-direction: column; gap: 12px; }
-    .claim-form h3 { margin: 0; color: #1a1a2e; }
-    .claim-hint { font-size: 0.88rem; color: #777; margin: 0; }
-    .claim-form textarea {
-      padding: 10px 14px;
-      border: 1px solid #ddd;
-      border-radius: 8px;
-      font-family: inherit;
-      font-size: 0.95rem;
-      resize: vertical;
-    }
-    .claim-actions { display: flex; gap: 8px; }
-    .error-banner {
-      background: #fff3f3;
-      border: 1px solid #e74c3c;
-      border-radius: 8px;
-      color: #c0392b;
-      padding: 10px 14px;
-      font-size: 0.88rem;
-    }
-
-    .btn-outline {
-      padding: 6px 14px; border: 1px solid #6c63ff; border-radius: 8px;
-      background: white; color: #6c63ff; cursor: pointer; font-size: 0.88rem;
-    }
-    .btn-danger-outline {
-      padding: 6px 14px; border: 1px solid #dc3545; border-radius: 8px;
-      background: white; color: #dc3545; cursor: pointer; font-size: 0.88rem;
-    }
-    .btn-secondary {
-      padding: 8px 16px; border: 1px solid #ddd; border-radius: 8px;
-      background: white; color: #666; cursor: pointer;
-    }
-
-    @media (max-width: 768px) {
-      .detail-layout { grid-template-columns: 1fr; }
-      .details-grid { grid-template-columns: 1fr; }
-    }
-  `]
+  templateUrl: './item-detail.component.html',
+  styleUrls: ['./item-detail.component.scss']
 })
 export class ItemDetailComponent implements OnInit {
   readonly router = inject(Router);

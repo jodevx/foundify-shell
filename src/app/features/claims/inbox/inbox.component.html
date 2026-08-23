@@ -1,0 +1,40 @@
+<app-navbar></app-navbar>
+<div class="inbox-container">
+  <div class="inbox-header">
+    <h1>Bandeja de entrada</h1>
+    <p>Aquí se centralizan todos tus avisos y reclamos pendientes.</p>
+  </div>
+
+  @if (loading()) {
+    <div class="loading"><div class="spinner"></div></div>
+  } @else if (notifications().length === 0) {
+    <div class="empty-state">
+      <div class="icon">📭</div>
+      <h3>Sin pendientes</h3>
+      <p>No tienes avisos ni reclamos pendientes por gestionar.</p>
+    </div>
+  } @else {
+    <div class="inbox-list">
+      @for (notification of notifications(); track notification.id) {
+        <article class="inbox-card">
+          <div class="card-top">
+            <span class="badge" [class]="notification.itemType === 'lost_item' ? 'badge-lost' : 'badge-found'">
+              {{ notification.itemType === 'lost_item' ? '📩 Aviso' : '🙋 Reclamo' }}
+            </span>
+            <span class="date">{{ notification.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
+          </div>
+
+          <h3 class="item-title">{{ notification.itemTitle }}</h3>
+          <p class="from">De: {{ notification.claimant.name }}</p>
+          <p class="message">{{ notification.claimMessage }}</p>
+
+          <div class="actions">
+            <button class="btn-view" (click)="goToItem(notification.itemId)">Ver publicación</button>
+            <button class="btn-accept" (click)="manage(notification, 'aceptado')">Aceptar</button>
+            <button class="btn-reject" (click)="manage(notification, 'rechazado')">Rechazar</button>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</div>

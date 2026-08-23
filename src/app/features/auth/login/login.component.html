@@ -1,0 +1,70 @@
+<div class="login-container">
+  <div class="login-card">
+    <div class="login-header">
+      <h1>🔍 Foundify</h1>
+      <p>Sistema de Objetos Perdidos y Encontrados</p>
+    </div>
+    
+    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form">
+      @if (infoMessage()) {
+        <div class="info-message">
+          {{ infoMessage() }}
+        </div>
+      }
+      @if (errorMessage()) {
+        <div class="error-message">
+          {{ errorMessage() }}
+        </div>
+      }
+      
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input
+          id="email"
+          type="email"
+          formControlName="email"
+          placeholder="tu@email.com"
+          [class.invalid]="loginForm.get('email')?.invalid && loginForm.get('email')?.touched"
+        />
+        @if (loginForm.get('email')?.invalid && loginForm.get('email')?.touched) {
+          <span class="field-error">Email inválido</span>
+        }
+      </div>
+      
+      <div class="form-group">
+        <label for="password">Contraseña</label>
+        <input
+          id="password"
+          type="password"
+          formControlName="password"
+          placeholder="••••••••"
+          [class.invalid]="loginForm.get('password')?.invalid && loginForm.get('password')?.touched"
+        />
+        @if (loginForm.get('password')?.invalid && loginForm.get('password')?.touched) {
+          <span class="field-error">La contraseña es requerida</span>
+        }
+      </div>
+      
+      <button 
+        type="submit" 
+        class="login-button"
+        [disabled]="loginForm.invalid || authService.isLoading()"
+      >
+        @if (authService.isLoading()) {
+          <span class="spinner"></span>
+          Iniciando sesión...
+        } @else {
+          Iniciar Sesión
+        }
+      </button>
+    </form>
+    
+    <div class="demo-credentials">
+      <p><strong>Demo:</strong> jhoamen93@hotmail.com / 12345678</p>
+      <p class="register-cta">
+        ¿No tienes cuenta?
+        <a (click)="goToRegister()">Regístrate</a>
+      </p>
+    </div>
+  </div>
+</div>

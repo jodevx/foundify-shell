@@ -1,0 +1,137 @@
+<app-navbar></app-navbar>
+<div class="detail-container">
+  @if (loading()) {
+    <div class="loading"><div class="spinner"></div></div>
+  } @else if (!item()) {
+    <div class="not-found">
+      <p>Publicación no encontrada.</p>
+      <button class="btn-secondary" (click)="router.navigate(['/items'])">Volver al listado</button>
+    </div>
+  } @else {
+    <div class="detail-layout">
+      <!-- Panel principal -->
+      <div class="main-panel">
+        <div class="back-row">
+          <button class="btn-back" (click)="router.navigate(['/items'])">← Volver</button>
+          @if (item()!.isOwner) {
+            <div class="owner-actions">
+              @if (canEditItem()) {
+                <button class="btn-outline" (click)="router.navigate(['/items', item()!.id, 'edit'])">Editar</button>
+              }
+              <button class="btn-danger-outline" (click)="deleteItem()">Eliminar</button>
+            </div>
+          }
+        </div>
+
+        <!-- Badges -->
+        <div class="badges" [class.single-badge]="!shouldShowStatusBadge()">
+          <span class="badge" [class]="'badge-' + item()!.type.replace('_', '-')">
+            {{ item()!.type === 'lost_item' ? '🔍 Lo perdí' : '✨ Quiero devolverlo' }}
+          </span>
+          @if (shouldShowStatusBadge()) {
+            <span class="badge badge-status">{{ formatStatus(item()!.status) }}</span>
+          }
+        </div>
+
+        <h1 class="item-title">{{ item()!.title }}</h1>
+        @if (item()!.photoUrl) {
+          <img class="item-photo" [src]="item()!.photoUrl!" alt="Imagen del objeto" />
+        }
+        <p class="item-desc">{{ item()!.description }}</p>
+
+        <!-- Detalles -->
+        <div class="details-grid">
+          @if (item()!.category) {
+            <div class="detail-item">
+              <span class="detail-label">Categoría</span>
+              <span>{{ item()!.category!.icon }} {{ item()!.category!.name }}</span>
+            </div>
+          }
+          <div class="detail-item">
+            <span class="detail-label">Ubicación</span>
+            <span>📍 {{ item()!.location }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Fecha</span>
+            <span>📅 {{ item()!.eventDate | date:'dd/MM/yyyy' }}</span>
+          </div>
+          @if (!item()!.isOwner) {
+            <div class="detail-item">
+              <span class="detail-label">Publicado por</span>
+              <span>👤 {{ item()!.user?.name ?? 'Usuario' }}</span>
+            </div>
+          }
+          @if (item()!.color) {
+            <div class="detail-item">
+              <span class="detail-label">Color</span>
+              <span>{{ item()!.color }}</span>
+            </div>
+          }
+          @if (item()!.brand) {
+            <div class="detail-item">
+              <span class="detail-label">Marca</span>
+              <span>{{ item()!.brand }}</span>
+            </div>
+          }
+          @if (item()!.material) {
+            <div class="detail-item">
+              <span class="detail-label">Material</span>
+              <span>{{ item()!.material }}</span>
+            </div>
+          }
+        </div>
+
+        <!-- Cambiar status (solo dueño) -->
+        @if (item()!.isOwner && allowedTransitions().length > 0) {
+          <div class="status-section">
+            <h3>Cambiar estado</h3>
+            <div class="status-actions">
+              @for (status of allowedTransitions(); track status) {
+                <button class="btn-status" (click)="changeStatus(status)">
+                  → {{ formatTransitionLabel(status) }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- Botón reclamo (no dueño, estado claimable) -->
+        @if (!item()!.isOwner && authService.isAuthenticated() && isClaimable()) {
+          <div class="claim-section">
+            @if (!showClaimForm()) {
+              <button class="btn-claim" (click)="showClaimForm.set(true)">
+                {{ claimPrimaryActionLabel() }}
+              </button>
+            } @else {
+              <div class="claim-form">
+                <h3>{{ claimFormTitle() }}</h3>
+                <p class="claim-hint">{{ claimHintText() }}</p>
+                <textarea
+                  [(ngModel)]="claimMessage"
+                  [placeholder]="claimPlaceholderText()"
+                  rows="4"
+                ></textarea>
+                @if (claimError()) {
+                  <div class="error-banner">{{ claimError() }}</div>
+                }
+                <div class="claim-actions">
+                  <button class="btn-secondary" (click)="showClaimForm.set(false)">Cancelar</button>
+                  <button class="btn-claim" (click)="submitClaim()" [disabled]="submittingClaim()">
+                    {{ submittingClaim() ? 'Enviando...' : claimSubmitLabel() }}
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        @if (!authService.isAuthenticated() && isClaimable()) {
+          <div class="claim-section">
+            <p>{{ claimLoginPromptPrefix() }} <a (click)="router.navigate(['/login'])">Inicia sesión</a> para enviar tu mensaje.</p>
+          </div>
+        }
+      </div>
+
+    </div>
+  }
+</div>

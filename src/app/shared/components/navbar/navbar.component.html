@@ -1,0 +1,35 @@
+<nav class="navbar">
+  <div class="nav-content">
+    <div class="nav-brand">
+      <a routerLink="/">
+        <span class="brand-icon">🔍</span>
+        <span class="brand-text">Foundify</span>
+      </a>
+    </div>
+    
+    @if (authService.isAuthenticated()) {
+      <div class="nav-menu">
+          <div class="nav-links">
+            <a routerLink="/home" class="nav-link">Inicio</a>
+            <a routerLink="/items" class="nav-link">Publicaciones</a>
+            <a routerLink="/inbox" class="nav-link">
+            Bandeja@if (inboxCount() > 0) { ({{ inboxCount() }}) }
+          </a>
+        </div>
+        
+        <div class="nav-user">
+          @if (authService.currentUser(); as user) {
+            <span class="user-email">{{ user.email }}</span>
+          }
+          <button class="logout-button" (click)="onLogout()">
+            Cerrar Sesión
+          </button>
+        </div>
+      </div>
+    } @else {
+      <div class="nav-menu">
+        <button class="login-button" routerLink="/login">Iniciar Sesión</button>
+      </div>
+    }
+  </div>
+</nav>

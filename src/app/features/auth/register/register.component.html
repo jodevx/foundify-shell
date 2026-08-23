@@ -1,0 +1,131 @@
+<div class="register-container">
+  <div class="register-card">
+    <div class="register-header">
+      <h1>📝 Crear cuenta</h1>
+      <p>Regístrate para comenzar en Foundify</p>
+    </div>
+
+    <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" class="register-form">
+      @if (errorMessage()) {
+        <div class="error-message">
+          {{ errorMessage() }}
+        </div>
+      }
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="firstName">Primer nombre</label>
+          <input
+            id="firstName"
+            type="text"
+            formControlName="firstName"
+            placeholder="Juan"
+            [class.invalid]="registerForm.get('firstName')?.invalid && registerForm.get('firstName')?.touched"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="secondName">Segundo nombre (opcional)</label>
+          <input
+            id="secondName"
+            type="text"
+            formControlName="secondName"
+            placeholder="Carlos"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="firstLastName">Primer apellido</label>
+          <input
+            id="firstLastName"
+            type="text"
+            formControlName="firstLastName"
+            placeholder="Pérez"
+            [class.invalid]="registerForm.get('firstLastName')?.invalid && registerForm.get('firstLastName')?.touched"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="secondLastName">Segundo apellido</label>
+          <input
+            id="secondLastName"
+            type="text"
+            formControlName="secondLastName"
+            placeholder="Gómez"
+            [class.invalid]="registerForm.get('secondLastName')?.invalid && registerForm.get('secondLastName')?.touched"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input
+            id="email"
+            type="email"
+            formControlName="email"
+            placeholder="tu@email.com"
+            [class.invalid]="registerForm.get('email')?.invalid && registerForm.get('email')?.touched"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="password">Contraseña</label>
+          <input
+            id="password"
+            type="password"
+            formControlName="password"
+            placeholder="Mínimo 8 caracteres"
+            [class.invalid]="registerForm.get('password')?.invalid && registerForm.get('password')?.touched"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="gender">Género</label>
+          <select
+            id="gender"
+            formControlName="gender"
+            [class.invalid]="registerForm.get('gender')?.invalid && registerForm.get('gender')?.touched"
+          >
+            <option value="">Selecciona una opción</option>
+            <option value="MALE">Masculino</option>
+            <option value="FEMALE">Femenino</option>
+            <option value="OTHER">Otro</option>
+            <option value="PREFER_NOT_TO_SAY">Prefiero no decir</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="profilePhoto">Foto de perfil (opcional)</label>
+          <input
+            id="profilePhoto"
+            type="file"
+            accept="image/*"
+            (change)="onProfilePhotoSelected($event)"
+          />
+          @if (selectedPhotoName()) {
+            <small>Archivo seleccionado: {{ selectedPhotoName() }}</small>
+          }
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        class="register-button"
+        [disabled]="registerForm.invalid || authService.isLoading()"
+      >
+        @if (authService.isLoading()) {
+          <span class="spinner"></span>
+          Creando cuenta...
+        } @else {
+          Registrarse
+        }
+      </button>
+    </form>
+
+    <div class="login-link">
+      <p>
+        ¿Ya tienes cuenta?
+        <a (click)="goToLogin()">Inicia sesión</a>
+      </p>
+    </div>
+  </div>
+</div>
