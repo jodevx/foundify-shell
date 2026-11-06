@@ -42,9 +42,6 @@ export class ItemFormComponent implements OnInit {
     categorySlug: '',
     location: '',
     eventDate: '',
-    color: '',
-    material: '',
-    brand: '',
     photoFile: undefined,
   };
 
@@ -83,9 +80,6 @@ export class ItemFormComponent implements OnInit {
           categorySlug: item.category?.slug ?? '',
           location: item.location,
           eventDate: item.eventDate.split('T')[0],
-          color: item.color ?? '',
-          material: item.material ?? '',
-          brand: item.brand ?? '',
           photoFile: undefined,
         };
         this.photoPreview.set(item.photoUrl ?? null);
@@ -114,9 +108,6 @@ export class ItemFormComponent implements OnInit {
 
     const payload = {
       ...this.form,
-      color: this.form.color || undefined,
-      material: this.form.material || undefined,
-      brand: this.form.brand || undefined,
       photoFile: this.form.photoFile,
     };
 

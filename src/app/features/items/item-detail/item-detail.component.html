@@ -61,24 +61,6 @@
               <span>👤 {{ item()!.user?.name ?? 'Usuario' }}</span>
             </div>
           }
-          @if (item()!.color) {
-            <div class="detail-item">
-              <span class="detail-label">Color</span>
-              <span>{{ item()!.color }}</span>
-            </div>
-          }
-          @if (item()!.brand) {
-            <div class="detail-item">
-              <span class="detail-label">Marca</span>
-              <span>{{ item()!.brand }}</span>
-            </div>
-          }
-          @if (item()!.material) {
-            <div class="detail-item">
-              <span class="detail-label">Material</span>
-              <span>{{ item()!.material }}</span>
-            </div>
-          }
         </div>
 
         <!-- Cambiar status (solo dueño) -->

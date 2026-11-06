@@ -34,9 +34,6 @@ export interface Item {
   category?: Category;
   location: string;
   eventDate: string;
-  color?: string | null;
-  material?: string | null;
-  brand?: string | null;
   photoUrl?: string | null;
   userId: string;
   user?: {
@@ -84,9 +81,6 @@ export interface CreateItemRequest {
   categorySlug: string;
   location: string;
   eventDate: string;
-  color?: string;
-  material?: string;
-  brand?: string;
   photoFile?: File;
 }
 
@@ -96,9 +90,6 @@ export interface UpdateItemRequest {
   categorySlug?: string;
   location?: string;
   eventDate?: string;
-  color?: string;
-  material?: string;
-  brand?: string;
   photoFile?: File;
   status?: ItemStatus;
 }

@@ -109,25 +109,6 @@
           }
         </div>
 
-        <!-- Detalles opcionales -->
-        <div class="optional-section">
-          <h3>Detalles adicionales (opcional)</h3>
-          <div class="fields-row">
-            <div class="field">
-              <label for="color">Color</label>
-              <input id="color" type="text" name="color" [(ngModel)]="form.color" placeholder="Ej: Negro" maxlength="50" />
-            </div>
-            <div class="field">
-              <label for="brand">Marca</label>
-              <input id="brand" type="text" name="brand" [(ngModel)]="form.brand" placeholder="Ej: Samsung" maxlength="50" />
-            </div>
-            <div class="field">
-              <label for="material">Material</label>
-              <input id="material" type="text" name="material" [(ngModel)]="form.material" placeholder="Ej: Cuero" maxlength="50" />
-            </div>
-          </div>
-        </div>
-
         @if (error()) {
           <div class="error-banner">{{ error() }}</div>
         }

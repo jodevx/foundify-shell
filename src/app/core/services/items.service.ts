@@ -87,9 +87,6 @@ export class ItemsService {
           status:      data.type === 'lost_item' ? 'reportado_perdido' : 'reportado_encontrado',
           location:    data.location,
           event_date:  data.eventDate,
-          color:       data.color    ?? null,
-          material:    data.material ?? null,
-          brand:       data.brand    ?? null,
           photo_url:   null,
           user_id:     uid,
         })
@@ -117,9 +114,6 @@ export class ItemsService {
     if (data.location    !== undefined) patch['location']    = data.location;
     if (data.eventDate   !== undefined) patch['event_date']  = data.eventDate;
     if (data.status      !== undefined) patch['status']      = data.status;
-    if (data.color       !== undefined) patch['color']       = data.color    ?? null;
-    if (data.material    !== undefined) patch['material']    = data.material ?? null;
-    if (data.brand       !== undefined) patch['brand']       = data.brand    ?? null;
     if (data.categorySlug !== undefined) patch['category_id'] = this.resolveCategoryId(data.categorySlug);
 
     return from(
@@ -188,9 +182,6 @@ export class ItemsService {
         : undefined,
       location:          r.location,
       eventDate:         r.event_date,
-      color:             r.color    ?? null,
-      material:          r.material ?? null,
-      brand:             r.brand    ?? null,
       photoUrl:          r.photo_url ?? null,
       userId:            r.user_id,
       user:              undefined, // TODO: join profiles (Paso siguiente)
