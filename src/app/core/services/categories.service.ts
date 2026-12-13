@@ -1,28 +1,18 @@
-import { Injectable, signal } from '@angular/core';
-import { Observable, from, map } from 'rxjs';
-import { supabase } from '../supabase/supabase.client';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
+import { Observable, tap } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { Category } from '../interfaces/item.interface';
 
 @Injectable({ providedIn: 'root' })
 export class CategoriesService {
+  private readonly http = inject(HttpClient);
+
   readonly categories = signal<Category[]>([]);
 
   load(): Observable<Category[]> {
-    return from(
-      supabase.from('categories').select('*').order('name') as unknown as Promise<{ data: any[]; error: any }>
-    ).pipe(
-      map(({ data, error }) => {
-        if (error) throw error;
-        const cats: Category[] = (data ?? []).map((r: any) => ({
-          id:          r.id,
-          name:        r.name,
-          slug:        r.slug,
-          icon:        r.icon        ?? '',
-          description: r.description ?? null,
-        }));
-        this.categories.set(cats);
-        return cats;
-      })
-    );
+    return this.http
+      .get<Category[]>(`${environment.apiBaseUrl}/categories`)
+      .pipe(tap((cats) => this.categories.set(cats)));
   }
 }

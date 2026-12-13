@@ -1,7 +1,7 @@
 # Foundify — Arquitectura Frontend
 
 > Documento vivo.
-> Última actualización: 2026-08-16
+> Última actualización: 2026-11-20
 
 ---
 
@@ -10,7 +10,7 @@
 | Tecnología | Versión | Rol |
 |---|---|---|
 | Angular | 20 | Framework principal (standalone components, zoneless) |
-| @supabase/supabase-js | latest | Auth + acceso a datos |
+| NestJS (`foundify-back`) | 10 | API REST (Auth, items, claims, categories, files) |
 | RxJS | ~7.8 | Gestión de streams y observables |
 | Angular Signals | built-in | Estado reactivo sin Zone.js |
 
@@ -21,6 +21,7 @@
 | Repo | Puerto | Rol |
 |---|---|---|
 | `foundify-shell` | 4200 | Host MFE — routing, auth, navbar, shell |
+| `foundify-back` | 3000 | API REST NestJS (Auth, items, claims, categories, files) |
 | *(futuro remote)* | 4201 | Remote MFE a definir |
 
 ---
@@ -38,13 +39,12 @@ src/app/
 │   │   ├── auth.interface.ts      ← LoginRequest, RegisterRequest, AuthUser…
 │   │   └── item.interface.ts
 │   ├── services/
-│   │   ├── auth.service.ts        ← ✅ Implementado con Supabase
+│   │   ├── auth.service.ts        ← ✅ Login/registro/sesión contra NestJS (access+refresh)
 │   │   ├── auth-redirect.service.ts
-│   │   ├── items.service.ts       ← ✅ Implementado (foto upload pendiente)
+│   │   ├── items.service.ts       ← ✅ Implementado
 │   │   ├── categories.service.ts  ← ✅ Implementado
-│   │   └── claims.service.ts      ← ✅ Implementado
-│   └── supabase/
-│       └── supabase.client.ts     ← ✅ Cliente Supabase singleton
+│   │   ├── claims.service.ts      ← ✅ Implementado
+│   │   └── file-upload.service.ts ← ✅ Sube fotos directo a storage vía URL prefirmada
 ├── features/
 │   ├── auth/login/                ← LoginComponent
 │   ├── auth/register/             ← RegisterComponent
@@ -56,14 +56,14 @@ src/app/
 
 ---
 
-## Flujo de autenticación (Paso 1 — Supabase Auth)
+## Flujo de autenticación (access token + refresh token)
 
 ```
 Bootstrap Angular
     │
     └── APP_INITIALIZER
             │
-            ├── authService.initialize()     ← getSession() async → puebla signals
+            ├── authService.initialize()     ← POST /auth/refresh (cookie) → puebla signals
             └── authRedirectService.init()   ← escucha NavigationEnd
 
 Usuario navega a /
@@ -74,8 +74,8 @@ Usuario navega a /
 
 LoginComponent
     └── authService.login({ email, password })
-            └── supabase.auth.signInWithPassword()
-                    ├── ok  → onAuthStateChange dispara → signals actualizados → router navega
+            └── POST /auth/login (withCredentials)
+                    ├── ok  → accessToken en memoria + cookie refresh_token (httpOnly) → router navega
                     └── err → errorMessage signal → se muestra en template
 ```
 
@@ -86,18 +86,23 @@ LoginComponent
 | `currentUser` | `AuthUser \| null` | Usuario autenticado o null |
 | `isAuthenticated` | `boolean` (computed) | Derivado de currentUser |
 | `isLoading` | `boolean` | Estado de carga durante operaciones async |
-| *(privado)* `currentToken` | `string \| null` | JWT Supabase para el interceptor HTTP |
+| *(privado)* `currentToken` | `string \| null` | Access token JWT para el interceptor HTTP |
 
 ### Persistencia de sesión
 
-Supabase SDK gestiona la sesión en `localStorage` bajo su propia clave.  
-Al refrescar la página, `initialize()` llama `getSession()` antes de que los guards se activen.
+El access token vive **solo en memoria** (signal), nunca en `localStorage` (mitiga robo por XSS).
+La sesión persiste entre refrescos de página vía el refresh token, guardado por el backend como
+cookie `httpOnly; SameSite=Lax` con alcance `path=/auth` — el frontend nunca lee ni escribe esa
+cookie directamente. Al arrancar, `initialize()` llama `POST /auth/refresh` (silent refresh) antes
+de que los guards se activen.
 
 ---
 
 ## Interceptor HTTP
 
-`auth.interceptor.ts` agrega `Authorization: Bearer <token>` a **todas** las peticiones HTTP salientes si hay sesión activa. El token es el JWT de Supabase, compatible con el backend FastAPI.
+`auth.interceptor.ts` agrega `Authorization: Bearer <accessToken>` a las peticiones salientes.
+En una respuesta 401 (fuera de `/auth/*`) intenta un refresh silencioso una vez y reintenta la
+petición original; si el refresh también falla, fuerza logout (`handleUnauthorized()`).
 
 ---
 
@@ -116,27 +121,30 @@ Al refrescar la página, `initialize()` llama `getSession()` antes de que los gu
 
 | Módulo | Estado | Notas |
 |---|---|---|
-| Auth (login/register/logout) | ✅ Implementado | `AuthService` usa Supabase SDK |
-| Categories | ✅ Implementado | `CategoriesService` usa Supabase PostgREST |
-| Items | ✅ Implementado | `ItemsService` usa Supabase PostgREST; foto upload pendiente |
-| Claims + Inbox | ✅ Implementado | `ClaimsService` usa PostgREST + RPC `get_inbox_for_user` |
-| Nombre usuario en items | 🔲 Pendiente | Join items→profiles; muestra 'Usuario' mientras tanto |
-| Storage de fotos | 🔲 Pendiente | Integración del servicio de almacenamiento pendiente (Cloudinary → Storage)
-| OAuth (Google, etc.) | 🔲 Pendiente | `supabase.auth.signInWithOAuth()` |
+| Auth (login/register/logout/refresh) | ✅ Implementado | `AuthService` contra NestJS (`foundify-back`) |
+| Categories | ✅ Implementado | `CategoriesService` vía `GET /categories` |
+| Items | ✅ Implementado | `ItemsService` vía REST; foto vía `FileUploadService` |
+| Claims + Inbox | ✅ Implementado | `ClaimsService` vía REST (`GET /claims/inbox`) |
+| Nombre usuario en items | 🔲 Pendiente | Backend aún no hace join items→user en el listado |
+| OAuth (Google, etc.) | 🔲 Pendiente | No implementado en `foundify-back` todavía |
 
 ---
 
-## Configuración Supabase
+## Configuración API/Backend
 
-- **URL proyecto**: `https://urlqxuirckmubeacxyul.supabase.co`
-- **Publishable key**: en `src/app/core/supabase/supabase.client.ts` (seguro para frontend)
-- **Secret key**: nunca en frontend — solo en Edge Functions o backend server-side
+- **`apiBaseUrl`**: definido en `src/environments/environment.ts` (dev) y
+  `environment.prod.ts` (prod), swapeado por `fileReplacements` en `angular.json`.
+- El frontend no guarda credenciales ni secretos — el access token vive en memoria y el refresh
+  token es una cookie `httpOnly` que el backend controla por completo.
+- Subida de archivos: `FileUploadService` pide una URL prefirmada a `POST /files/presign` y sube
+  el archivo directo al storage (Cloudflare R2) con `fetch` (fuera del interceptor, para no
+  adjuntar el Bearer token de la app a una URL de terceros).
 
 ---
 
 ## Decisiones de diseño
 
 - **Zoneless + Signals**: el estado de auth se gestiona con `signal<>` y `computed()`, sin necesidad de Zone.js ni BehaviorSubject.
-- **APP_INITIALIZER**: garantiza que `getSession()` resuelve antes de que cualquier guard se evalúe, evitando redirects falsos al refrescar.
-- **onAuthStateChange**: listener global que mantiene los signals sincronizados con cualquier cambio de sesión externo (expiración de token, signOut desde otra pestaña).
+- **APP_INITIALIZER**: garantiza que el refresh silencioso resuelve antes de que cualquier guard se evalúe, evitando redirects falsos al refrescar.
+- **Access token en memoria, refresh token en cookie httpOnly**: evita exponer tokens a XSS vía `localStorage`; el interceptor reintenta una vez tras un 401 antes de forzar logout.
 - **Interfaz pública de AuthService inalterada**: `login()`, `register()`, `logout()`, `isAuthenticated`, `currentUser`, `getToken()` mantienen la misma firma → todos los componentes y guards sin cambios.

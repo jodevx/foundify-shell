@@ -1,17 +1,19 @@
 # Foundify — Reglas de negocio
 
-> Lo que no se puede inferir leyendo el código. Fuente: `foundify-back/supabase/schema.sql`
-> (RLS y constraints) + lógica de `item-detail.component.ts` y los servicios de `core/services`.
+> Lo que no se puede inferir leyendo el código. Fuente: `foundify-back/prisma/schema.prisma`
+> (modelos y autorización por ownership) + lógica de `item-detail.component.ts` y los servicios
+> de `core/services`.
 > Actualizar este doc cuando cambie alguna regla, como parte del mismo PR.
 
 ---
 
 ## Registro y acceso
 
--- Autenticación vía Supabase Auth (email + password). El JWT de Supabase se reutiliza como
-  Bearer token contra el backend FastAPI.
-- Al registrarse se crea automáticamente una fila en `profiles` (trigger `handle_new_user`),
-  con nombre, apellidos y género tomados del `raw_user_meta_data` del sign up.
+- Autenticación propia en `foundify-back` (NestJS): email + password (bcrypt). El backend emite
+  un access token JWT de corta duración (Bearer) y un refresh token opaco rotado, guardado como
+  cookie `httpOnly`. El frontend reutiliza el access token como Bearer contra toda la API.
+- Al registrarse se crea una fila de usuario con nombre, apellidos, género y (opcionalmente)
+  foto de perfil en la misma tabla `User` (no hay tabla de auth separada de la de perfil).
 - Rutas protegidas por `authGuard`; `noAuthGuard` saca de `/login` a quien ya tiene sesión;
   `rootGuard` decide a dónde va `/` según haya sesión o no.
 
@@ -90,17 +92,18 @@ Un `claim` es el mensaje que un tercero (no el dueño) envía sobre un item. El 
 
 ---
 
-## Permisos y roles (RLS en Supabase)
+## Permisos y roles (autorización en NestJS)
 
-No hay roles de aplicación (admin/user); todo el control de acceso es por **ownership**, vía
-Row Level Security en Postgres:
+No hay roles de aplicación (admin/user); todo el control de acceso es por **ownership**,
+validado explícitamente en los servicios de `foundify-back` (ya no vive en RLS de Postgres):
 
-| Tabla | Regla |
+| Recurso | Regla |
 |---|---|
-| `profiles` | Lectura pública; solo el propio usuario edita su fila. |
+| `profiles` (User) | Lectura expuesta solo para el propio usuario (`GET/PATCH /profiles/me`); no hay endpoint de perfiles ajenos. |
 | `categories` | Solo lectura, pública (seed fijo, no editable desde la app). |
-| `items` | Lectura pública de no-eliminados; insert/update solo por el dueño (`user_id`). |
-| `claims` | Ve sus propios claims el reclamante, y el dueño del item ve los que le llegan. Insert solo como uno mismo (`claimant_id`); update por el dueño del item o por el propio reclamante. |
+| `items` | Lectura pública de no-eliminados; create/update/delete solo por el dueño (`userId`), verificado en `ItemsService` antes de mutar. |
+| `claims` | Ve sus propios claims el reclamante, y el dueño del item ve los que le llegan. Create solo como uno mismo (`claimantId`); update (aceptar/rechazar) solo el dueño del item, cancelar solo el propio reclamante. |
 
-Como la seguridad vive en RLS (Postgres), **no confiar en validaciones solo del frontend** —
-cualquier regla nueva de acceso debe reflejarse también en `foundify-back/supabase/schema.sql`.
+Como la seguridad vive ahora en la capa de aplicación (NestJS), **no confiar en validaciones
+solo del frontend** — cualquier regla nueva de acceso debe reflejarse también en los servicios
+de `foundify-back` (`src/items/items.service.ts`, `src/claims/claims.service.ts`, etc.).

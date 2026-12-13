@@ -29,7 +29,6 @@
     "@angular/platform-browser": "^20.2.0",
     "@angular/router": "^20.2.0",
     "@jodevx/foundify-ds": "^0.0.1",
-    "@supabase/supabase-js": "^2.112.3",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
